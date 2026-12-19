@@ -12,7 +12,7 @@ archives:
   - 2026-12
 ---
 
-2023年9月に、pub.kimiaki.spaceで動かしているGoToSocialのデータベースを、LitestreamでバックアップしていたSQLiteからNeonのPostgreSQLに移行した。
+2023年9月に、[pub.kimiaki.space](https://pub.kimiaki.space/)で動かしているGoToSocialのデータベースを、LitestreamでバックアップしていたSQLiteからNeonのPostgreSQLに移行した。
 
 そのうち何をやったか書こうと思って、作業に使ったファイルをひととおり残しておいた。記事は書かなかった。
 
