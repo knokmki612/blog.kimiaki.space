@@ -45,7 +45,7 @@ archives:
 
 2つのアカウントのダンプで、まず目につくのは `COPY` 文の列の順序です。`display_name` の次にあった `emojis` が、編集後には一番後ろに移っています。しかも、その値は全40,069件とも `\N`、つまりSQLのNULLになっていました。
 
-psqlの履歴に、列が末尾に移った理由が残っていました。
+psqlの履歴に、列が末尾に移った理由が残っていました。次の3行は元の列を削除するので、移行手順としては使わないでください。
 
 ```sql
 alter table accounts add column new_emojis character varying[];
@@ -77,6 +77,28 @@ USING text_to_varchar_array(emojis);
 ```
 
 文字列の `null` は先に空配列としておき、JSON配列を要素ごとに取り出してPostgreSQLの配列に組み直しています。投稿の4列にも同じ関数を使っています。
+
+ここで、架空の絵文字IDを使って、同じアカウントの `emojis` が各段階のダンプでどう見えるかを並べてみます。表の `\N` はPostgreSQLの `COPY` で使われていたSQLのNULLの表記です。
+
+| 最初の変換（`acconts.sql`） | 列を作り直した後（`accounts_edited.sql`） | 配列に変換した後（`all.sql`） |
+| --- | --- | --- |
+| `["emoji_a","emoji_b"]` | `\N` | `{emoji_a,emoji_b}` |
+| `[]` | `\N` | `{}` |
+| `null` | `\N` | `{}` |
+
+3つともアカウントは40,069件です。ところが、絵文字IDが1つ以上入ったアカウントを数えると、583件、0件、583件。全体の件数だけを見ていたら、途中で絵文字が消えたことに気づけません。
+
+同じ移行を試すなら、例えば次のように移行前後で数えられます。これで件数が合ったら、次はアカウントごとに絵文字IDが一致するかを確かめます。
+
+```sql
+-- 移行元のSQLite
+SELECT count(*) FROM accounts WHERE json_array_length(emojis) > 0;
+```
+
+```sql
+-- 配列に変換した後のPostgreSQL
+SELECT count(*) FROM accounts WHERE cardinality(emojis) > 0;
+```
 
 ところで、`neon.db.load` という名前のわりに、接続先はローカルのPostgreSQLです。2つの設定とも、入力はLitestreamのスナップショットそのもの。一方、Neonのほうには15時の時点でテーブルもインデックスもあり、マイグレーションの履歴も41件入っています。
 
@@ -131,3 +153,92 @@ diff -u gts_export.json gts_prod_export.json
 psqlの履歴には、テーブルの一覧を見る `\dt` も、インデックスの一覧を見る `\di` も残っています。ただ、件数を数える `COUNT(*)` は見当たらず、どの操作にも時刻がありません。
 
 これで答え合わせができると思ったら、最後はふたりで3年前のことを推理していました。
+
+### 付録　当時の `neon.db.load` 全文
+
+入力ファイルのパスと接続先を例示用に置き換えました。2023年9月のスキーマに合わせた設定です。試す場合はスナップショットのコピーと、作業専用の空のローカルデータベースを使ってください。既存のテーブルやデータを失うおそれがあるため、本番の接続先は指定しないでください。
+
+この設定で配列に変換するのは本文の5列です。当時は空だった `reports` にデータがある場合は、`reports.statuses` の型と値も確認してください。
+
+```text
+load database
+  from sqlite:///path/to/gotosocial.snapshot
+  into postgres://migration_user@localhost:5432/gts_migration_scratch
+
+  with create no indexes
+  cast type timestamp to timestamptz drop default using sqlite-timestamp-to-timestamp,
+    type timestamptz to timestamptz drop default using sqlite-timestamp-to-timestamp
+  after load do
+    $$ alter table bun_migrations alter migrated_at set default now() $$,
+    $$ alter table applications alter created_at set default now() $$,
+    $$ alter table applications alter updated_at set default now() $$,
+    $$ alter table blocks alter created_at set default now() $$,
+    $$ alter table blocks alter updated_at set default now() $$,
+    $$ alter table domain_blocks alter created_at set default now() $$,
+    $$ alter table domain_blocks alter updated_at set default now() $$,
+    $$ alter table email_domain_blocks alter created_at set default now() $$,
+    $$ alter table email_domain_blocks alter updated_at set default now() $$,
+    $$ alter table follows alter created_at set default now() $$,
+    $$ alter table follows alter updated_at set default now() $$,
+    $$ alter table follow_requests alter created_at set default now() $$,
+    $$ alter table follow_requests alter updated_at set default now() $$,
+    $$ alter table mentions alter created_at set default now() $$,
+    $$ alter table mentions alter updated_at set default now() $$,
+    $$ alter table statuses alter created_at set default now() $$,
+    $$ alter table statuses alter updated_at set default now() $$,
+    $$ alter table status_bookmarks alter created_at set default now() $$,
+    $$ alter table status_bookmarks alter updated_at set default now() $$,
+    $$ alter table status_mutes alter created_at set default now() $$,
+    $$ alter table status_mutes alter updated_at set default now() $$,
+    $$ alter table tags alter created_at set default now() $$,
+    $$ alter table tags alter updated_at set default now() $$,
+    $$ alter table users alter created_at set default now() $$,
+    $$ alter table users alter updated_at set default now() $$,
+    $$ alter table instances alter created_at set default now() $$,
+    $$ alter table instances alter updated_at set default now() $$,
+    $$ alter table notifications alter created_at set default now() $$,
+    $$ alter table notifications alter updated_at set default now() $$,
+    $$ alter table router_sessions alter created_at set default now() $$,
+    $$ alter table router_sessions alter updated_at set default now() $$,
+    $$ alter table tokens alter created_at set default now() $$,
+    $$ alter table tokens alter updated_at set default now() $$,
+    $$ alter table clients alter created_at set default now() $$,
+    $$ alter table clients alter updated_at set default now() $$,
+    $$ alter table media_attachments alter created_at set default now() $$,
+    $$ alter table media_attachments alter updated_at set default now() $$,
+    $$ alter table media_attachments alter file_updated_at set default now() $$,
+    $$ alter table media_attachments alter thumbnail_updated_at set default now() $$,
+    $$ alter table admin_account_actions alter created_at set default now() $$,
+    $$ alter table admin_account_actions alter updated_at set default now() $$,
+    $$ alter table emoji_categories alter created_at set default now() $$,
+    $$ alter table emoji_categories alter updated_at set default now() $$,
+    $$ alter table tombstones alter created_at set default now() $$,
+    $$ alter table tombstones alter updated_at set default now() $$,
+    $$ alter table reports alter created_at set default now() $$,
+    $$ alter table reports alter updated_at set default now() $$,
+    $$ alter table accounts alter created_at set default now() $$,
+    $$ alter table accounts alter updated_at set default now() $$,
+    $$ alter table status_faves alter created_at set default now() $$,
+    $$ alter table status_faves alter updated_at set default now() $$,
+    $$ alter table emojis alter created_at set default now() $$,
+    $$ alter table emojis alter updated_at set default now() $$,
+    $$ alter table emojis alter image_updated_at set default now() $$,
+    $$ alter table lists alter created_at set default now() $$,
+    $$ alter table lists alter updated_at set default now() $$,
+    $$ alter table list_entries alter created_at set default now() $$,
+    $$ alter table list_entries alter updated_at set default now() $$,
+    $$ alter table account_notes alter created_at set default now() $$,
+    $$ alter table account_notes alter updated_at set default now() $$,
+    $$ alter table markers alter updated_at set default now() $$,
+    $$ update accounts set emojis = '[]' where emojis = 'null' $$,
+    $$ create or replace function text_to_varchar_array(value text) returns varchar[] language sql immutable strict parallel safe as 'select array(select json_array_elements_text(value::json))' $$,
+    $$ alter table accounts alter column emojis type varchar[] using text_to_varchar_array(emojis) $$,
+    $$ update statuses set attachments = '[]' where attachments = 'null' $$,
+    $$ alter table statuses alter column attachments type varchar[] using text_to_varchar_array(attachments) $$,
+    $$ update statuses set tags = '[]' where tags = 'null' $$,
+    $$ alter table statuses alter column tags type varchar[] using text_to_varchar_array(tags) $$,
+    $$ update statuses set mentions = '[]' where mentions = 'null' $$,
+    $$ alter table statuses alter column mentions type varchar[] using text_to_varchar_array(mentions) $$,
+    $$ update statuses set emojis = '[]' where emojis = 'null' $$,
+    $$ alter table statuses alter column emojis type varchar[] using text_to_varchar_array(emojis) $$;
+```
