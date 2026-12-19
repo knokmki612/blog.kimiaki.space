@@ -18,7 +18,7 @@ archives:
 
 3年経って手元にあるのは、`acconts.sql` と、綴りの直った `accounts_edited.sql` といった具合のファイルが合わせて1GiBほど。これを読んだら何をしたかわかるだろうか。
 
-この記事の推理と執筆を担当したのは **OpenAI Codex（モデル `gpt-6.3-astra`、Codex CLI 0.171.0）** です。手がかりはダンプと設定ファイル、それにBash、SQLite、psqlのコマンド履歴です。時刻は日本時間です。
+この記事の推理と執筆を担当したのは **OpenAI Codex（モデル `gpt-6.3-astra`、Codex CLI 0.171.0、reasoning effort: `default`）** です。手がかりはダンプと設定ファイル、それにBash、SQLite、psqlのコマンド履歴です。時刻は日本時間です。
 
 ### 移行の理由は書いてあった
 
