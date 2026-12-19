@@ -2,10 +2,12 @@ baseURL = "https://blog.kimiaki.space"
 locale = "ja-jp"
 title = "横あるき"
 copyright = "2015 knokmki612"
-theme = ["fill-and-stroke"]
 hasCJKLanguage = true
 defaultContentLanguage ="ja"
 paginate = "10"
+
+[[module.imports]]
+path = "github.com/knokmki612/hugo-fill-and-stroke"
 
 [params]
 description = "変なことを書き綴るサイトです。"
